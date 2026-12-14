@@ -596,8 +596,9 @@ let stableFrames = 0;
 let lastGesture = "";
 let lastHandX = null;
 
-async function fetchGestureFile(url) {
+async function fetchGestureFile(url, fallbackUrl) {
   const response = await fetch(url, { cache: "force-cache" });
+  if (response.status === 404 && fallbackUrl) return fetchGestureFile(fallbackUrl);
   if (!response.ok) throw new Error(`Gesture asset unavailable (${response.status})`);
   return response;
 }
@@ -612,7 +613,7 @@ async function loadGestureRuntime(assetRoot) {
 async function loadTracker() {
   const assetRoot = new URL("vendor/", document.baseURI).href;
   const [model, { HandLandmarker, fileset, binary }] = await Promise.all([
-    fetchGestureFile(`${assetRoot}hand_landmarker.task`).then((response) => response.arrayBuffer()),
+    fetchGestureFile(`${assetRoot}hand_landmarker_lite.task`, `${assetRoot}hand_landmarker.task`).then((response) => response.arrayBuffer()),
     loadGestureRuntime(assetRoot)
   ]);
   const wasmBinaryPath = URL.createObjectURL(binary);
@@ -658,9 +659,9 @@ function detectGesture(hand) {
   const aspect = (video.videoWidth || 4) / (video.videoHeight || 3);
   const dist = (a, b) => Math.hypot((hand[a].x - hand[b].x) * aspect, hand[a].y - hand[b].y);
   const palm = Math.max(dist(0, 9), dist(5, 17), .025);
-  const openFingers = [8, 12, 16, 20].filter((tip) => dist(0, tip) > dist(0, tip - 2) + palm * .16).length;
-  const pinch = dist(4, 8) < palm * .31 && openFingers >= 1;
-  const gesture = pinch ? "pinch" : openFingers >= 4 ? "open" : openFingers === 0 ? "fist" : "neutral";
+  const extended = [8, 12, 16, 20].map((tip) => dist(0, tip) > dist(0, tip - 2) + palm * .16);
+  const openFingers = extended.filter(Boolean).length;
+  const gesture = openFingers === 4 ? "open" : openFingers === 0 ? "fist" : openFingers === 1 && extended[0] ? "point" : "neutral";
   stableFrames = gesture === gestureCandidate ? stableFrames + 1 : 1;
   gestureCandidate = gesture;
   if (stableFrames < 3) return;
@@ -672,14 +673,14 @@ function detectGesture(hand) {
     } else if (gesture === "fist") {
       if (byId("gallery").open) byId("gallery").close();
       setMode("tree");
-    } else if (gesture === "pinch") {
+    } else if (gesture === "point") {
       openGallery(nearestPhoto(1 - hand[8].x, hand[8].y));
     }
     lastGesture = gesture;
   }
   if (gesture === "open" && lastHandX !== null) rotation += clamp(handX - lastHandX, -.07, .07) * 5.8;
   lastHandX = gesture === "open" ? handX : null;
-  byId("gestureStatus").textContent = { pinch: "捏合 · 放大相片", open: "张掌 · 星云", fist: "握拳 · 圣诞树", neutral: "已识别手掌" }[gesture];
+  byId("gestureStatus").textContent = { point: "食指 · 放大相片", open: "张掌 · 星云", fist: "握拳 · 圣诞树", neutral: "已识别手掌" }[gesture];
 }
 
 function runTracker(tracker, request) {
