@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080b10">
+  <meta name="description" content="用手势聚拢星光，挂上自己的照片和圣诞祝福。">
+  <title>掌心星愿 · 手势圣诞树</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main id="scene" aria-label="可以旋转的粒子圣诞树">
+    <canvas id="sky" aria-label="飘雪中的互动粒子圣诞树"></canvas>
+    <div id="photoTargets"></div>
+    <header class="masthead">
+      <div class="wordmark"><span aria-hidden="true">✧</span> 掌心星愿</div>
+      <div class="top-actions" aria-label="场景设置">
+        <button id="music" type="button" aria-pressed="false"><span aria-hidden="true">♫</span> <span id="musicLabel">音乐</span></button>
+        <button id="camera" type="button" aria-pressed="false"><span aria-hidden="true">◎</span> <span id="cameraLabel">开启手势</span></button>
+        <button id="settings" type="button" aria-controls="workshop" aria-expanded="false"><span aria-hidden="true">✧</span> 定制</button>
+      </div>
+    </header>
+    <section class="greeting" aria-label="圣诞祝福">
+      <h1 id="greeting">Merry Christmas</h1>
+      <p id="wish">愿你想念的人，都在灯光可及的地方。</p>
+    </section>
+    <details id="guide" class="guide">
+      <summary>玩法</summary>
+      <dl>
+        <div><dt>握拳</dt><dd>让星光聚成树</dd></div>
+        <div><dt>张开手掌</dt><dd>散成星云，移手转动视角</dd></div>
+        <div><dt>拇指食指捏合</dt><dd>放大手边的相片</dd></div>
+      </dl>
+      <p>拖动旋转，滚轮或双指缩放。</p>
+    </details>
+    <div id="cameraPreview" class="camera-preview" hidden>
+      <video id="video" autoplay muted playsinline></video>
+      <span id="gestureStatus">把一只手伸进镜头</span>
+    </div>
+    <nav class="dock" aria-label="圣诞树控制">
+      <div class="segmented" aria-label="粒子形态">
+        <button id="treeMode" type="button" aria-pressed="true"><span aria-hidden="true">♢</span> 圣诞树</button>
+        <button id="scatterMode" type="button" aria-pressed="false"><span aria-hidden="true">✦</span> 星云</button>
+      </div>
+      <button id="viewPhotos" type="button"><span aria-hidden="true">▧</span> 看相片</button>
+      <button id="save" type="button" class="primary"><span aria-hidden="true">↓</span> 存海报</button>
+    </nav>
+    <p class="shortcut"><span class="pointer-hint">拖动旋转 · 滚轮缩放 · <kbd>H</kbd> 隐藏界面</span><span class="touch-hint">单指旋转 · 双指缩放</span></p>
+    <button id="showUi" type="button" class="show-ui" hidden>显示界面</button>
+    <p id="toast" role="status" hidden></p>
+  </main>
+
+  <aside id="workshop" class="workshop" aria-label="定制你的圣诞树" hidden>
+    <div class="panel-head"><h2>定制你的圣诞树</h2><button id="closeSettings" type="button" class="icon-button" aria-label="关闭定制">×</button></div>
+    <fieldset>
+      <legend>配色</legend>
+      <div class="themes">
+        <button type="button" data-theme="gold" aria-pressed="true"><i style="--swatch:#ffd580"></i>暖金</button>
+        <button type="button" data-theme="ice" aria-pressed="false"><i style="--swatch:#9ce9ff"></i>冰蓝</button>
+        <button type="button" data-theme="rose" aria-pressed="false"><i style="--swatch:#ffb5d6"></i>玫瑰</button>
+        <button type="button" data-theme="aurora" aria-pressed="false"><i style="--swatch:#9ef4ce"></i>极光</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>祝福语</legend>
+      <label for="greetingInput">标题</label>
+      <input id="greetingInput" type="text" maxlength="40">
+      <label for="wishInput">寄语</label>
+      <input id="wishInput" type="text" maxlength="64">
+    </fieldset>
+    <fieldset>
+      <legend>照片相册</legend>
+      <p class="help" id="photoCount">6 张示例相片</p>
+      <label class="file-button" for="photos">选择照片</label>
+      <input id="photos" class="file-input" type="file" accept="image/*" multiple aria-describedby="photoCount">
+      <button id="restore" type="button" class="text-button">恢复示例</button>
+      <p class="help">最多 24 张。照片只在当前页面使用。</p>
+    </fieldset>
+    <fieldset>
+      <legend>背景音乐</legend>
+      <label class="file-button" for="musicFile">选择音乐文件</label>
+      <input id="musicFile" class="file-input" type="file" accept="audio/*">
+      <p id="track" class="help">八音盒 · 铃儿响叮当</p>
+    </fieldset>
+  </aside>
+
+  <dialog id="gallery" class="gallery" aria-labelledby="galleryTitle">
+    <div class="gallery-head"><h2 id="galleryTitle">星光相册</h2><button id="closeGallery" class="icon-button" type="button" aria-label="关闭相册">×</button></div>
+    <img id="activePhoto" alt="">
+    <div class="gallery-nav">
+      <button id="previous" type="button">上一张</button>
+      <p id="photoPosition" aria-live="polite"></p>
+      <button id="next" type="button">下一张</button>
+    </div>
+  </dialog>
+</body>
+</html>
