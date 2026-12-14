@@ -596,14 +596,34 @@ let stableFrames = 0;
 let lastGesture = "";
 let lastHandX = null;
 
+async function fetchGestureFile(url) {
+  const response = await fetch(url, { cache: "force-cache" });
+  if (!response.ok) throw new Error(`Gesture asset unavailable (${response.status})`);
+  return response;
+}
+
+async function loadGestureRuntime(assetRoot) {
+  const { HandLandmarker, FilesetResolver } = await import(`${assetRoot}vision_bundle.mjs`);
+  const fileset = await FilesetResolver.forVisionTasks(`${assetRoot}wasm`);
+  const wasm = await fetchGestureFile(fileset.wasmBinaryPath);
+  return { HandLandmarker, fileset, binary: await wasm.blob() };
+}
+
 async function loadTracker() {
   const assetRoot = new URL("vendor/", document.baseURI).href;
-  const { HandLandmarker, FilesetResolver } = await import(`${assetRoot}vision_bundle.mjs`);
-  const vision = await FilesetResolver.forVisionTasks(`${assetRoot}wasm`);
-  return HandLandmarker.createFromOptions(vision, {
-    baseOptions: { modelAssetPath: `${assetRoot}hand_landmarker.task`, delegate: "CPU" },
-    runningMode: "VIDEO", numHands: 1, minHandDetectionConfidence: .55, minTrackingConfidence: .55
-  });
+  const [model, { HandLandmarker, fileset, binary }] = await Promise.all([
+    fetchGestureFile(`${assetRoot}hand_landmarker.task`).then((response) => response.arrayBuffer()),
+    loadGestureRuntime(assetRoot)
+  ]);
+  const wasmBinaryPath = URL.createObjectURL(binary);
+  try {
+    return await HandLandmarker.createFromOptions({ ...fileset, wasmBinaryPath }, {
+      baseOptions: { modelAssetBuffer: new Uint8Array(model), delegate: "CPU" },
+      runningMode: "VIDEO", numHands: 1, minHandDetectionConfidence: .55, minTrackingConfidence: .55
+    });
+  } finally {
+    URL.revokeObjectURL(wasmBinaryPath);
+  }
 }
 
 function stopCamera() {
@@ -683,6 +703,22 @@ function runTracker(tracker, request) {
   requestAnimationFrame(sample);
 }
 
+async function showCameraPreview(request) {
+  const webcam = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" } });
+  if (request !== cameraRequest) {
+    webcam.getTracks().forEach((track) => track.stop());
+    return;
+  }
+  stream = webcam;
+  video.srcObject = webcam;
+  await video.play();
+  if (request !== cameraRequest) return;
+  byId("cameraPreview").hidden = false;
+  byId("gestureStatus").textContent = "正在加载手势识别…";
+  byId("cameraLabel").textContent = "准备手势…";
+  return webcam;
+}
+
 async function toggleCamera() {
   if (stream || cameraPending) { stopCamera(); return; }
   if (!navigator.mediaDevices?.getUserMedia) {
@@ -693,17 +729,8 @@ async function toggleCamera() {
   cameraPending = true;
   byId("cameraLabel").textContent = "连接中…";
   try {
-    const webcam = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" } });
-    if (request !== cameraRequest) { webcam.getTracks().forEach((track) => track.stop()); return; }
-    stream = webcam;
-    video.srcObject = webcam;
-    await video.play();
-    if (request !== cameraRequest) return;
-    byId("cameraPreview").hidden = false;
-    byId("gestureStatus").textContent = "正在加载手势识别…";
-    byId("cameraLabel").textContent = "准备手势…";
     trackerPromise ??= loadTracker().catch((error) => { trackerPromise = undefined; throw error; });
-    const tracker = await trackerPromise;
+    const [webcam, tracker] = await Promise.all([showCameraPreview(request), trackerPromise]);
     if (request !== cameraRequest) return;
     cameraPending = false;
     byId("camera").setAttribute("aria-pressed", "true");
